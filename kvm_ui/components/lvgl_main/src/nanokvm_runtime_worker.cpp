@@ -27,13 +27,15 @@ namespace lvgl_main
 namespace
 {
 
-constexpr std::chrono::seconds kPollInterval { 1 };
-constexpr std::chrono::milliseconds kDisplayMetricsInterval { 333 };
+constexpr std::chrono::seconds kPollInterval { 3 };
+constexpr std::chrono::seconds kSleepingPollInterval { 10 };
+constexpr std::chrono::milliseconds kDisplayMetricsInterval { 1000 };
+constexpr std::chrono::milliseconds kSleepingDisplayMetricsInterval { 5000 };
 constexpr std::chrono::seconds kDisplayMetricsBackoffMin { 1 };
 constexpr std::chrono::seconds kDisplayMetricsBackoffMax { 3 };
-constexpr std::chrono::seconds kSystemdRefreshInterval { 5 };
+constexpr std::chrono::seconds kSystemdRefreshInterval { 15 };
 constexpr std::chrono::seconds kHardwareVersionRefreshInterval { 60 };
-constexpr std::chrono::seconds kStorageRefreshInterval { 5 };
+constexpr std::chrono::seconds kStorageRefreshInterval { 15 };
 constexpr std::chrono::seconds kWifiSignalRefreshInterval { 5 };
 constexpr std::chrono::milliseconds kActionRefreshDebounce { 150 };
 
@@ -132,10 +134,12 @@ int64_t elapsed_ms(std::chrono::steady_clock::time_point start,
 }
 
 std::chrono::milliseconds
-display_metrics_interval_for_failures(uint8_t failure_count) noexcept
+display_metrics_interval_for_failures(uint8_t failure_count,
+				      bool screen_sleeping = false) noexcept
 {
 	if (failure_count == 0) {
-		return kDisplayMetricsInterval;
+		return screen_sleeping ? kSleepingDisplayMetricsInterval :
+					 kDisplayMetricsInterval;
 	}
 
 	auto backoff = kDisplayMetricsBackoffMin;
@@ -300,7 +304,9 @@ void NanoKvmRuntimeService::worker_loop()
 				next_display_metric_refresh =
 					Clock::now() +
 					display_metrics_interval_for_failures(
-						_display_metrics_failure_count);
+						_display_metrics_failure_count,
+						_screen_sleeping.load(
+							std::memory_order_acquire));
 			}
 			continue;
 		}
@@ -334,13 +340,18 @@ void NanoKvmRuntimeService::worker_loop()
 					kFullRefreshMetadata.task_class,
 					kFullRefreshMetadata.key,
 					kFullRefreshMetadata.state_owner);
+				const bool sleeping = _screen_sleeping.load(
+					std::memory_order_acquire);
 				next_poll_refresh =
-					refresh_ended_at + kPollInterval;
+					refresh_ended_at +
+					(sleeping ? kSleepingPollInterval :
+						    kPollInterval);
 				next_action_refresh.reset();
 				next_display_metric_refresh =
 					refresh_ended_at +
 					display_metrics_interval_for_failures(
-						_display_metrics_failure_count);
+						_display_metrics_failure_count,
+						sleeping);
 				continue;
 			}
 
@@ -1197,7 +1208,8 @@ std::chrono::milliseconds NanoKvmRuntimeService::refresh_display_metrics()
 		kDisplayMetricsMetadata.key,
 		kDisplayMetricsMetadata.state_owner);
 	return display_metrics_interval_for_failures(
-		_display_metrics_failure_count);
+		_display_metrics_failure_count,
+		_screen_sleeping.load(std::memory_order_acquire));
 }
 
 void NanoKvmRuntimeService::launch_systemd_status_refresh()

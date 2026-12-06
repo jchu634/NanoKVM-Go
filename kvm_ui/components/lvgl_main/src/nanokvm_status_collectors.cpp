@@ -518,6 +518,7 @@ bool collect_wifi_status(const NanokvmRuntimeConfig &config,
 
 	bool api_reported_ap_client_connected = false;
 	bool api_reported_connected = false;
+	bool api_reported_ssid = false;
 
 	const auto body =
 		http_request_json_timed(transport, "GET", "/api/network/wifi");
@@ -544,12 +545,33 @@ bool collect_wifi_status(const NanokvmRuntimeConfig &config,
 					*client_connected;
 				api_reported_ap_client_connected = true;
 			}
+			if (data->contains("wifi") && (*data)["wifi"].is_object()) {
+				if (auto ssid = detail::json_string((*data)["wifi"], "ssid");
+				    ssid && !ssid->empty()) {
+					status.wifi_ssid = *ssid;
+					api_reported_ssid = true;
+				}
+			}
 			detail::update_wifi_ap_credentials_from_api(*data);
 		}
 	}
 
-	const auto script_status = query_wifi_script_status(
-		config, allow_nonzero_script_output);
+	const bool api_station_complete =
+		api_reported_supported && api_reported_ap_mode &&
+		api_reported_connected && !status.wifi_ap_mode &&
+		(!status.wifi_connected || api_reported_ssid);
+	if (api_station_complete) {
+		primary_observed = true;
+		if (!status.wifi_supported) {
+			status.wifi_error = "No WiFi";
+		}
+	}
+
+	const auto script_status =
+		api_station_complete ?
+			std::nullopt :
+			query_wifi_script_status(
+				config, allow_nonzero_script_output);
 	if (script_status) {
 		switch (script_status->kind) {
 		case WifiScriptStatusKind::Connected:

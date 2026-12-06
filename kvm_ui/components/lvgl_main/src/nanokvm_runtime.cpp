@@ -2,6 +2,7 @@
 #include "nanokvm_runtime_internal.hpp"
 
 #include <atomic>
+#include <array>
 #include <chrono>
 #include <exception>
 #include <filesystem>
@@ -15,6 +16,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include <sys/stat.h>
 #include <spdlog/spdlog.h>
 
 #include "lvgl_main/backlight_control.hpp"
@@ -62,6 +64,42 @@ make_package_version_loader(StartupPackageVersionCache::Loader loader)
 		}
 		return std::nullopt;
 	};
+}
+
+struct SavedWifiFileFingerprint {
+	bool exists { false };
+	off_t size { 0 };
+	time_t mtime_sec { 0 };
+	long mtime_nsec { 0 };
+
+	bool operator==(const SavedWifiFileFingerprint &other) const = default;
+};
+
+constexpr std::array<const char *, 6> kSavedWifiConfigPaths {
+	"/etc/wpa_supplicant.conf",
+	"/etc/kvm/wifi_state.conf",
+	"/etc/kvm/wifi_preset.conf",
+	"/etc/kvm/wifi_save",
+	"/etc/kvm/wifi.conf",
+	"/etc/kvm/last_wifi",
+};
+
+using SavedWifiFingerprint =
+	std::array<SavedWifiFileFingerprint, kSavedWifiConfigPaths.size()>;
+
+SavedWifiFingerprint read_saved_wifi_fingerprint()
+{
+	SavedWifiFingerprint fp {};
+	for (std::size_t i = 0; i < kSavedWifiConfigPaths.size(); ++i) {
+		struct stat st {};
+		if (::stat(kSavedWifiConfigPaths[i], &st) == 0) {
+			fp[i].exists = true;
+			fp[i].size = st.st_size;
+			fp[i].mtime_sec = st.st_mtim.tv_sec;
+			fp[i].mtime_nsec = st.st_mtim.tv_nsec;
+		}
+	}
+	return fp;
 }
 
 bool set_backlight_percent_impl(const NanokvmRuntimeConfig &config, int percent)
@@ -224,7 +262,26 @@ NanoKvmRuntimeService::NanoKvmRuntimeService(
 					return detail::check_wifi_ap_client();
 				},
 			.has_saved_network_config =
-				[this]() {
+				[this,
+				 cache_mutex = std::make_shared<std::mutex>(),
+				 cached_fp = std::make_shared<
+					 std::optional<SavedWifiFingerprint>>(),
+				 cached_avail = std::make_shared<
+					 WifiSavedNetworkAvailability>(
+					 WifiSavedNetworkAvailability::Unknown)]() {
+					const SavedWifiFingerprint fp =
+						read_saved_wifi_fingerprint();
+					{
+						std::lock_guard<std::mutex> lock(
+							*cache_mutex);
+						if (cached_fp->has_value() &&
+						    **cached_fp == fp &&
+						    *cached_avail !=
+							    WifiSavedNetworkAvailability::
+								    Unknown) {
+							return *cached_avail;
+						}
+					}
 					const auto result = detail::run_wifi_script(
 						_config.nanokvm, { "saved" });
 					if (result.timed_out || result.exit_code != 0) {
@@ -235,8 +292,16 @@ NanoKvmRuntimeService::NanoKvmRuntimeService(
 						return WifiSavedNetworkAvailability::
 							Unknown;
 					}
-					return parse_wifi_saved_networks_output(
-						result.output);
+					const auto parsed =
+						parse_wifi_saved_networks_output(
+							result.output);
+					{
+						std::lock_guard<std::mutex> lock(
+							*cache_mutex);
+						*cached_fp = fp;
+						*cached_avail = parsed;
+					}
+					return parsed;
 				},
 			.enqueue_serial_work =
 				[this](std::string_view name,
