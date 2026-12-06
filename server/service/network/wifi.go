@@ -283,6 +283,10 @@ func findWifiInterfaces() ([]string, error) {
 }
 
 func isAPMode() bool {
+	if found, ok := hasProcessNamedInProc("/proc", "hostapd"); ok {
+		return found
+	}
+
 	cmd := exec.Command("pgrep", "-x", "hostapd")
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
@@ -295,6 +299,32 @@ func isAPMode() bool {
 	}
 
 	return true
+}
+
+func hasProcessNamedInProc(procRoot, name string) (bool, bool) {
+	entries, err := os.ReadDir(procRoot)
+	if err != nil {
+		return false, false
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		pid := entry.Name()
+		if len(pid) == 0 || pid[0] < '0' || pid[0] > '9' {
+			continue
+		}
+		comm, err := os.ReadFile(filepath.Join(procRoot, pid, "comm"))
+		if err != nil {
+			continue
+		}
+		if strings.TrimSpace(string(comm)) == name {
+			return true, true
+		}
+	}
+
+	return false, true
 }
 
 func getApPassword() string {

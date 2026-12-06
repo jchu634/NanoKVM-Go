@@ -1,6 +1,10 @@
 package network
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestFormatWiFiSSID(t *testing.T) {
 	t.Parallel()
@@ -26,5 +30,37 @@ func TestFormatWiFiSSID(t *testing.T) {
 				t.Fatalf("formatWiFiSSID(%q, %q) = %q, want %q", tt.ssid, tt.idString, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestHasProcessNamedInProc(t *testing.T) {
+	t.Parallel()
+
+	procRoot := t.TempDir()
+	if err := os.Mkdir(filepath.Join(procRoot, "123"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(procRoot, "123", "comm"), []byte("wpa_supplicant\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(procRoot, "self"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	found, ok := hasProcessNamedInProc(procRoot, "hostapd")
+	if !ok || found {
+		t.Fatalf("hasProcessNamedInProc(absent) = (%v, %v), want (false, true)", found, ok)
+	}
+
+	if err := os.Mkdir(filepath.Join(procRoot, "456"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(procRoot, "456", "comm"), []byte("hostapd\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	found, ok = hasProcessNamedInProc(procRoot, "hostapd")
+	if !ok || !found {
+		t.Fatalf("hasProcessNamedInProc(present) = (%v, %v), want (true, true)", found, ok)
 	}
 }

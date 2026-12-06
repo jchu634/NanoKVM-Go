@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	fingerRobotWorkerCPU      = 1
-	fingerRobotWorkerPriority = 50
-	fingerRobotWorkerPoll     = 10 * time.Millisecond
+	fingerRobotWorkerCPU               = 1
+	fingerRobotWorkerPriority          = 50
+	fingerRobotWorkerPoll              = 10 * time.Millisecond
+	fingerRobotWorkerIdleDrainInterval = 100 * time.Millisecond
 )
 
 var errFingerRobotWorkerStopped = errors.New("finger robot realtime worker is stopped")
@@ -168,7 +169,7 @@ func (w *fingerRobotWorker) run(
 	}()
 
 	ready <- nil
-	idleTicker := time.NewTicker(fingerRobotWorkerPoll)
+	idleTicker := time.NewTicker(fingerRobotWorkerIdleDrainInterval)
 	defer idleTicker.Stop()
 
 	for {

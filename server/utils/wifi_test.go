@@ -1,6 +1,11 @@
 package utils
 
-import "testing"
+import (
+	"net"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
 
 func TestParseWiFiDetailsIncludesIDString(t *testing.T) {
 	t.Parallel()
@@ -28,5 +33,47 @@ func TestParseWiFiDetailsPreservesEqualsAndDecodesSSID(t *testing.T) {
 	}
 	if details.IDString != "vendor=value" {
 		t.Fatalf("IDString = %q, want vendor=value", details.IDString)
+	}
+}
+
+func TestQueryWPACtrlSocket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unixgram sockets are not supported on Windows")
+	}
+
+	socketPath := filepath.Join(t.TempDir(), "wlan0")
+	serverConn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: socketPath, Net: "unixgram"})
+	if err != nil {
+		t.Fatalf("ListenUnixgram: %v", err)
+	}
+	defer serverConn.Close()
+
+	done := make(chan error, 1)
+	go func() {
+		buf := make([]byte, 256)
+		n, addr, readErr := serverConn.ReadFromUnix(buf)
+		if readErr != nil {
+			done <- readErr
+			return
+		}
+		if string(buf[:n]) != "STATUS" {
+			done <- nil
+			return
+		}
+		_, writeErr := serverConn.WriteToUnix([]byte("ssid=TestNet\nwpa_state=COMPLETED\n"), addr)
+		done <- writeErr
+	}()
+
+	out, err := queryWPACtrlSocket(socketPath, "STATUS")
+	if err != nil {
+		t.Fatalf("queryWPACtrlSocket: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("mock wpa server: %v", err)
+	}
+
+	details := parseWiFiDetails(out)
+	if details.SSID != "TestNet" || details.WPAState != "COMPLETED" {
+		t.Fatalf("unexpected details: %+v", details)
 	}
 }

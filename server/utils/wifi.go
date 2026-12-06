@@ -3,9 +3,24 @@ package utils
 import (
 	"bytes"
 	"fmt"
+	"net"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
+	"time"
 	"unicode/utf8"
+)
+
+const wpaCtrlTimeout = 500 * time.Millisecond
+
+var (
+	wpaCtrlSocketPaths = []string{
+		"/var/run/wpa_supplicant/wlan0",
+		"/run/wpa_supplicant/wlan0",
+	}
+	wpaCtrlClientSeq atomic.Uint64
 )
 
 type WiFiDetails struct {
@@ -26,7 +41,51 @@ type WiFiDetails struct {
 	Freq           string `json:"freq"`
 }
 
+func queryWPACtrlSocket(socketPath, command string) ([]byte, error) {
+	if _, err := os.Stat(socketPath); err != nil {
+		return nil, err
+	}
+
+	localPath := filepath.Join(
+		os.TempDir(),
+		fmt.Sprintf("nanokvm-wpa-%d-%d.sock", os.Getpid(), wpaCtrlClientSeq.Add(1)),
+	)
+	_ = os.Remove(localPath)
+	defer func() {
+		_ = os.Remove(localPath)
+	}()
+
+	laddr := &net.UnixAddr{Name: localPath, Net: "unixgram"}
+	raddr := &net.UnixAddr{Name: socketPath, Net: "unixgram"}
+	conn, err := net.DialUnix("unixgram", laddr, raddr)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	_ = os.Chmod(localPath, 0600)
+	_ = conn.SetDeadline(time.Now().Add(wpaCtrlTimeout))
+
+	if _, err := conn.Write([]byte(command)); err != nil {
+		return nil, err
+	}
+
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	if err != nil {
+		return nil, err
+	}
+
+	return buf[:n], nil
+}
+
 func GetWifiDetails() (*WiFiDetails, error) {
+	for _, socketPath := range wpaCtrlSocketPaths {
+		if output, err := queryWPACtrlSocket(socketPath, "STATUS"); err == nil {
+			return parseWiFiDetails(output), nil
+		}
+	}
+
 	cmd := exec.Command("wpa_cli", "-i", "wlan0", "status")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
