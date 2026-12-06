@@ -19,6 +19,7 @@
 #include "ui/settings_route.hpp"
 #include "ui/settings_toggle_mediator.hpp"
 #include "ui/tailscale_page.hpp"
+#include "ui/wireguard_page.hpp"
 #include "ui/wifi_flow_coordinator.hpp"
 #if !NANOKVM_GO_RELEASE_BUILD
 #include "ui/servo_page.hpp"
@@ -436,6 +437,9 @@ void PageManager::create_settings_pages()
 		_settings_dashboard_view->on_region_click = [this]() {
 			show_region();
 		};
+		_settings_dashboard_view->on_wireguard_click = [this]() {
+			show_wireguard();
+		};
 	}
 
 	if (_page_registry == nullptr) {
@@ -526,6 +530,16 @@ void PageManager::create_settings_pages()
 		};
 	}
 
+	if (WireGuardPage *wireguard_page = _page_registry->wireguard_page();
+	    wireguard_page != nullptr) {
+		wireguard_page->on_back_click = [this]() {
+			show_settings_return_page();
+		};
+		wireguard_page->on_active_changed = [this](bool active) {
+			set_wireguard_tile_active(active);
+		};
+	}
+
 	if (NetworkPage *network_page = _page_registry->network_page();
 	    network_page != nullptr) {
 		network_page->on_back_click = [this]() {
@@ -598,6 +612,11 @@ void PageManager::show_tailscale()
 	tailscale_page->apply_code(_tailscale_code, _tailscale_code_seq);
 }
 
+void PageManager::show_wireguard()
+{
+	show_settings_subpage(SettingsRoute::wireguard());
+}
+
 void PageManager::show_network()
 {
 	show_settings_subpage(SettingsRoute::network());
@@ -619,6 +638,13 @@ void PageManager::set_tailscale_tile_active(bool active)
 {
 	if (_settings_dashboard_view) {
 		_settings_dashboard_view->set_tailscale_tile_active(active);
+	}
+}
+
+void PageManager::set_wireguard_tile_active(bool active)
+{
+	if (_settings_dashboard_view) {
+		_settings_dashboard_view->set_wireguard_tile_active(active);
 	}
 }
 

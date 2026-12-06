@@ -21,6 +21,7 @@ enum class SettingsRouteKind : uint8_t {
 	More,
 	Apps,
 	Tailscale,
+	WireGuard,
 	Region,
 	Network,
 	SettingsToggle,
@@ -82,6 +83,10 @@ struct SettingsRoute {
 	{
 		return { SettingsRouteKind::Tailscale };
 	}
+	static constexpr SettingsRoute wireguard() noexcept
+	{
+		return { SettingsRouteKind::WireGuard };
+	}
 	static constexpr SettingsRoute network() noexcept
 	{
 		return { SettingsRouteKind::Network };
@@ -116,6 +121,7 @@ constexpr bool is_wifi_settings_route(SettingsRoute route) noexcept
 	case SettingsRouteKind::More:
 	case SettingsRouteKind::Apps:
 	case SettingsRouteKind::Tailscale:
+	case SettingsRouteKind::WireGuard:
 	case SettingsRouteKind::Region:
 	case SettingsRouteKind::Network:
 	case SettingsRouteKind::SettingsToggle:
@@ -141,6 +147,7 @@ constexpr bool is_wifi_config_flow_route(SettingsRoute route) noexcept
 	case SettingsRouteKind::More:
 	case SettingsRouteKind::Apps:
 	case SettingsRouteKind::Tailscale:
+	case SettingsRouteKind::WireGuard:
 	case SettingsRouteKind::Region:
 	case SettingsRouteKind::Network:
 	case SettingsRouteKind::SettingsToggle:

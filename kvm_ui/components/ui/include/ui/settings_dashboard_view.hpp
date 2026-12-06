@@ -39,6 +39,7 @@ class SettingsDashboardView final {
 	void replace_background(const BackgroundImage *background);
 	void set_apps_tile_visible(bool visible);
 	void set_tailscale_tile_active(bool active);
+	void set_wireguard_tile_active(bool active);
 	void set_wifi_tile_active(bool active);
 	void set_wifi_tile_pending(bool pending);
 	SettingsWifiTilePresentation wifi_tile_presentation() const noexcept;
@@ -62,6 +63,7 @@ class SettingsDashboardView final {
 	std::function<void()> on_tailscale_click;
 	std::function<void()> on_network_click;
 	std::function<void()> on_region_click;
+	std::function<void()> on_wireguard_click;
 
     private:
 	const bool _experimental_settings_subpages;
@@ -70,6 +72,7 @@ class SettingsDashboardView final {
 	bool _wifi_tile_active = true;
 	bool _screen_tile_active = false;
 	bool _tailscale_tile_active = false;
+	bool _wireguard_tile_active = false;
 	std::unique_ptr<SettingsPage> _settings_page;
 	lv_obj_t *_settings_second_page_obj = nullptr;
 	lv_obj_t *_settings_second_background_obj = nullptr;
@@ -79,6 +82,7 @@ class SettingsDashboardView final {
 	void apply_wifi_tile_state();
 	void apply_screen_tile_state();
 	void apply_tailscale_tile_state();
+	void apply_wireguard_tile_state();
 	ControlState *toggle_tile_control(SettingsToggleId id) const noexcept;
 	static void apply_tile_state(ControlState *control, bool active);
 };

@@ -23,6 +23,7 @@ LV_IMAGE_DECLARE(settings_screen);
 LV_IMAGE_DECLARE(settings_about);
 LV_IMAGE_DECLARE(settings_apps);
 LV_IMAGE_DECLARE(settings_tailscale);
+LV_IMAGE_DECLARE(settings_wireguard);
 LV_IMAGE_DECLARE(settings_version_switch);
 }
 
@@ -605,6 +606,7 @@ void SettingsPage::destroy()
 	_tailscale_btn.reset();
 	_network_btn.reset();
 	_region_btn.reset();
+	_wireguard_btn.reset();
 	_background_obj = nullptr;
 
 	Page::destroy();
@@ -709,6 +711,11 @@ ControlState *SettingsPage::get_region_btn() const
 	return _region_btn.get();
 }
 
+ControlState *SettingsPage::get_wireguard_btn() const
+{
+	return _wireguard_btn.get();
+}
+
 void SettingsPage::create_second_page_tiles(lv_obj_t *parent)
 {
 	if (parent == nullptr || _second_about_btn != nullptr) {
@@ -774,6 +781,13 @@ void SettingsPage::create_second_page_tiles(lv_obj_t *parent)
 		}
 	});
 	_region_btn->set_visible(false);
+	_wireguard_btn = create_tile(parent, &settings_wireguard, 0x00C950);
+	_wireguard_btn->on_click([this]() {
+		if (on_wireguard_click) {
+			on_wireguard_click();
+		}
+	});
+	_wireguard_btn->set_active(false, ControlState::ApplyPolicy::IMMEDIATE);
 	relayout_all_tiles();
 }
 
@@ -860,6 +874,8 @@ SettingsPage::TileButton *SettingsPage::get_tile(SettingsTile tile) const
 		return _network_btn.get();
 	case SettingsTile::REGION:
 		return _region_btn.get();
+	case SettingsTile::WIREGUARD:
+		return _wireguard_btn.get();
 	}
 
 	return nullptr;

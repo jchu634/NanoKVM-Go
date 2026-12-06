@@ -108,12 +108,14 @@ class PageManager {
 	void show_more();
 	void show_apps();
 	void show_tailscale();
+	void show_wireguard();
 	void show_network();
 	void show_region();
 
 	void set_apps(std::vector<ui::AppEntry> apps);
 	void set_apps_tile_visible(bool visible);
 	void set_tailscale_tile_active(bool active);
+	void set_wireguard_tile_active(bool active);
 	void set_tailscale_snapshot(const TailscaleSnapshotView &snapshot);
 	void set_tailscale_code(const std::string &code, uint64_t seq);
 	void set_tailscale_action_result(TailscaleActionKind kind, bool ok,

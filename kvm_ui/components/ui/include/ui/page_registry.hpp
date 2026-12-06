@@ -25,6 +25,7 @@ class Page;
 class PanelPage;
 class SettingsStateTogglePage;
 class TailscalePage;
+class WireGuardPage;
 class NetworkPage;
 class RegionPage;
 class WifiConfigPage;
@@ -71,6 +72,7 @@ class PageRegistry final {
 	MorePage *more_page() const noexcept;
 	AppsPage *apps_page() const noexcept;
 	TailscalePage *tailscale_page() const noexcept;
+	WireGuardPage *wireguard_page() const noexcept;
 	NetworkPage *network_page() const noexcept;
 	RegionPage *region_page() const noexcept;
 	SettingsStateTogglePage *
@@ -109,6 +111,7 @@ class PageRegistry final {
 #endif
 	std::unique_ptr<AppsPage> _apps_page;
 	std::unique_ptr<TailscalePage> _tailscale_page;
+	std::unique_ptr<WireGuardPage> _wireguard_page;
 	std::unique_ptr<NetworkPage> _network_page;
 	std::unique_ptr<RegionPage> _region_page;
 

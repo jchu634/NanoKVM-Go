@@ -28,6 +28,7 @@ SettingsTileLayout build_settings_tile_layout(bool replay_visible)
 			SettingsTile::TAILSCALE,
 			SettingsTile::REGION,
 			SettingsTile::NETWORK,
+			SettingsTile::WIREGUARD,
 			SettingsTile::SECOND_ABOUT
 		};
 	} else {
@@ -39,6 +40,7 @@ SettingsTileLayout build_settings_tile_layout(bool replay_visible)
 			SettingsTile::TAILSCALE,
 			SettingsTile::REGION,
 			SettingsTile::NETWORK,
+			SettingsTile::WIREGUARD,
 			SettingsTile::SECOND_ABOUT
 		};
 	}

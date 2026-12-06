@@ -36,6 +36,7 @@ class SettingsPage : public Page {
 		TAILSCALE,
 		REGION,
 		NETWORK,
+		WIREGUARD,
 	};
 
 	void create(lv_obj_t *parent) override;
@@ -58,6 +59,7 @@ class SettingsPage : public Page {
 	ControlState *get_tailscale_btn() const;
 	ControlState *get_network_btn() const;
 	ControlState *get_region_btn() const;
+	ControlState *get_wireguard_btn() const;
 
 	std::function<void()> on_wifi_click;
 	std::function<void()> on_mcp_click;
@@ -72,6 +74,7 @@ class SettingsPage : public Page {
 	std::function<void()> on_tailscale_click;
 	std::function<void()> on_network_click;
 	std::function<void()> on_region_click;
+	std::function<void()> on_wireguard_click;
 
     private:
 	static constexpr uint16_t WIDTH = 270;
@@ -98,6 +101,7 @@ class SettingsPage : public Page {
 	std::unique_ptr<TileButton> _tailscale_btn;
 	std::unique_ptr<TileButton> _network_btn;
 	std::unique_ptr<TileButton> _region_btn;
+	std::unique_ptr<TileButton> _wireguard_btn;
 	const BackgroundImage *_background_image = nullptr;
 	lv_obj_t *_background_obj = nullptr;
 	lv_obj_t *_main_tile_parent = nullptr;

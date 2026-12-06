@@ -2,6 +2,7 @@ import { cloudflareComponent } from './components/cloudflare';
 import { frpComponent } from './components/frp';
 import { netbirdComponent } from './components/netbird';
 import { tailscaleComponent } from './components/tailscale';
+import { wireguardComponent } from './components/wireguard';
 import { zerotierComponent } from './components/zerotier';
 import type { RemoteNetworkComponent } from './types.ts';
 
@@ -34,6 +35,7 @@ export function getRemoteNetworkComponent(id: string): RemoteNetworkComponent | 
   return components.find((component) => component.id === id);
 }
 
+registerRemoteNetworkComponent(wireguardComponent);
 registerRemoteNetworkComponent(tailscaleComponent);
 registerRemoteNetworkComponent(netbirdComponent);
 registerRemoteNetworkComponent(zerotierComponent);

@@ -6,6 +6,7 @@ import (
 	"NanoKVM-Server/service/extensions/frp"
 	"NanoKVM-Server/service/extensions/netbird"
 	"NanoKVM-Server/service/extensions/tailscale"
+	"NanoKVM-Server/service/extensions/wireguard"
 	"NanoKVM-Server/service/extensions/zerotier"
 
 	"github.com/gin-gonic/gin"
@@ -58,6 +59,15 @@ func extensionsRouter(r *gin.Engine) {
 	api.POST("/zerotier/restart", zt.Restart)
 	api.POST("/zerotier/join", zt.Join)
 	api.POST("/zerotier/leave", zt.Leave)
+
+	wg := wireguard.DefaultService()
+	api.GET("/wireguard/status", wg.GetStatus)
+	api.GET("/wireguard/config", wg.GetConfig)
+	api.POST("/wireguard/config", wg.SetConfig)
+	api.POST("/wireguard/start", wg.Start)
+	api.POST("/wireguard/stop", wg.Stop)
+	api.POST("/wireguard/restart", wg.Restart)
+	api.POST("/wireguard/reresolve", wg.ReresolveDNS)
 
 	ts := newExtensionsTailscaleService()
 

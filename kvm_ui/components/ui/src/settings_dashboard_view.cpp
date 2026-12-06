@@ -68,6 +68,7 @@ void SettingsDashboardView::create(lv_obj_t *scroll_parent,
 	apply_wifi_tile_state();
 	apply_screen_tile_state();
 	apply_tailscale_tile_state();
+	apply_wireguard_tile_state();
 }
 
 void SettingsDashboardView::begin_shutdown()
@@ -91,6 +92,7 @@ void SettingsDashboardView::begin_shutdown()
 	on_tailscale_click = nullptr;
 	on_network_click = nullptr;
 	on_region_click = nullptr;
+	on_wireguard_click = nullptr;
 }
 
 void SettingsDashboardView::shutdown()
@@ -143,6 +145,12 @@ void SettingsDashboardView::set_tailscale_tile_active(bool active)
 {
 	_tailscale_tile_active = active;
 	apply_tailscale_tile_state();
+}
+
+void SettingsDashboardView::set_wireguard_tile_active(bool active)
+{
+	_wireguard_tile_active = active;
+	apply_wireguard_tile_state();
 }
 
 void SettingsDashboardView::set_wifi_tile_active(bool active)
@@ -332,6 +340,11 @@ void SettingsDashboardView::install_tile_callbacks()
 			on_region_click();
 		}
 	};
+	_settings_page->on_wireguard_click = [this]() {
+		if (!_is_shutting_down && on_wireguard_click) {
+			on_wireguard_click();
+		}
+	};
 }
 
 void SettingsDashboardView::clear_tile_callbacks()
@@ -353,6 +366,7 @@ void SettingsDashboardView::clear_tile_callbacks()
 	_settings_page->on_tailscale_click = nullptr;
 	_settings_page->on_network_click = nullptr;
 	_settings_page->on_region_click = nullptr;
+	_settings_page->on_wireguard_click = nullptr;
 }
 
 void SettingsDashboardView::apply_wifi_tile_state()
@@ -380,6 +394,15 @@ void SettingsDashboardView::apply_tailscale_tile_state()
 	}
 	apply_tile_state(_settings_page->get_tailscale_btn(),
 			 _tailscale_tile_active);
+}
+
+void SettingsDashboardView::apply_wireguard_tile_state()
+{
+	if (_is_shutting_down || !_settings_page) {
+		return;
+	}
+	apply_tile_state(_settings_page->get_wireguard_btn(),
+			 _wireguard_tile_active);
 }
 
 void SettingsDashboardView::apply_tile_state(ControlState *control, bool active)

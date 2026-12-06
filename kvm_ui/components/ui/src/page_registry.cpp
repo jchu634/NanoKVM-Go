@@ -11,6 +11,7 @@
 #include "ui/region_page.hpp"
 #include "ui/settings_state_toggle_page.hpp"
 #include "ui/tailscale_page.hpp"
+#include "ui/wireguard_page.hpp"
 #include "ui/wifi_connect_result_page.hpp"
 #include "ui/wifi_connect_method_page.hpp"
 #include "ui/wifi_config_page.hpp"
@@ -147,6 +148,9 @@ void PageRegistry::create(lv_obj_t *settings_host)
 	_tailscale_page = std::make_unique<TailscalePage>();
 	create_hidden_page(*_tailscale_page, settings_host);
 
+	_wireguard_page = std::make_unique<WireGuardPage>();
+	create_hidden_page(*_wireguard_page, settings_host);
+
 	_region_page = std::make_unique<RegionPage>();
 	create_hidden_page(*_region_page, settings_host);
 
@@ -170,6 +174,7 @@ void PageRegistry::shutdown()
 
 	destroy_page(_region_page);
 	destroy_page(_tailscale_page);
+	destroy_page(_wireguard_page);
 	destroy_page(_network_page);
 	destroy_page(_apps_page);
 	destroy_page(_settings_auto_rotation_page);
@@ -242,6 +247,8 @@ Page *PageRegistry::page_for(SettingsRoute route) const noexcept
 		return apps_page();
 	case SettingsRouteKind::Tailscale:
 		return tailscale_page();
+	case SettingsRouteKind::WireGuard:
+		return wireguard_page();
 	case SettingsRouteKind::Network:
 		return network_page();
 	case SettingsRouteKind::Region:
@@ -310,6 +317,11 @@ AppsPage *PageRegistry::apps_page() const noexcept
 TailscalePage *PageRegistry::tailscale_page() const noexcept
 {
 	return _tailscale_page.get();
+}
+
+WireGuardPage *PageRegistry::wireguard_page() const noexcept
+{
+	return _wireguard_page.get();
 }
 
 NetworkPage *PageRegistry::network_page() const noexcept
@@ -439,6 +451,10 @@ void PageRegistry::clear_callbacks()
 	if (_region_page != nullptr) {
 		_region_page->on_back_click = nullptr;
 		_region_page->on_switch_request = nullptr;
+	}
+	if (_wireguard_page != nullptr) {
+		_wireguard_page->on_back_click = nullptr;
+		_wireguard_page->on_active_changed = nullptr;
 	}
 }
 

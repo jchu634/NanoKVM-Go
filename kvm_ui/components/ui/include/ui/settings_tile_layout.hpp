@@ -19,6 +19,7 @@ enum class SettingsTile {
 	TAILSCALE,
 	REGION,
 	NETWORK,
+	WIREGUARD,
 };
 
 struct SettingsTileLayout {
