@@ -24,6 +24,8 @@ struct WireGuardSnapshot {
 	bool running = false;
 	std::string ip;
 	int64_t latest_handshake = 0;
+
+	bool operator==(const WireGuardSnapshot &other) const = default;
 };
 
 class WireGuardPage : public SubPageBase {
@@ -81,7 +83,7 @@ class WireGuardPage : public SubPageBase {
 	void render();
 	void apply_button_role(ButtonRole role);
 	static void poll_timer_cb(lv_timer_t *timer);
-	static WireGuardSnapshot probe_wireguard();
+	static WireGuardSnapshot probe_wireguard(bool detailed = true);
 	static bool run_wireguard_action(bool turn_on);
 };
 

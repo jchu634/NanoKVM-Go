@@ -1,9 +1,13 @@
 #include "ui/wireguard_page.hpp"
 
+#include <arpa/inet.h>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <sstream>
 #include <thread>
 
@@ -53,6 +57,32 @@ bool file_is_executable(const char *path)
 {
 	std::ifstream f(path);
 	return f.good();
+}
+
+std::string read_interface_ipv4(const char *ifname)
+{
+	ifaddrs *raw = nullptr;
+	if (::getifaddrs(&raw) != 0) {
+		return {};
+	}
+	std::string result;
+	for (const ifaddrs *ifa = raw; ifa != nullptr; ifa = ifa->ifa_next) {
+		if (ifa->ifa_name == nullptr || ifa->ifa_addr == nullptr ||
+		    ifa->ifa_addr->sa_family != AF_INET ||
+		    std::string_view(ifa->ifa_name) != ifname) {
+			continue;
+		}
+		char buf[INET_ADDRSTRLEN] {};
+		const auto *addr =
+			reinterpret_cast<const sockaddr_in *>(ifa->ifa_addr);
+		if (::inet_ntop(AF_INET, &addr->sin_addr, buf, sizeof(buf)) !=
+		    nullptr) {
+			result = buf;
+			break;
+		}
+	}
+	::freeifaddrs(raw);
+	return result;
 }
 
 std::string trim_copy(const std::string &s)
@@ -300,6 +330,19 @@ void WireGuardPage::poll_timer_cb(lv_timer_t *timer)
 
 void WireGuardPage::start_async_poll()
 {
+	if (!_page_visible) {
+		const bool running_now = (::if_nametoindex("wg0") != 0);
+		std::lock_guard<std::mutex> lock(_state_mu);
+		if (_action_in_flight) {
+			return;
+		}
+		if (_snapshot.running != running_now) {
+			_snapshot.running = running_now;
+			_snapshot_dirty = true;
+		}
+		return;
+	}
+
 	{
 		std::lock_guard<std::mutex> lock(_state_mu);
 		if (_poll_in_flight || _action_in_flight) {
@@ -310,13 +353,15 @@ void WireGuardPage::start_async_poll()
 
 	auto alive = _alive;
 	std::thread([this, alive]() {
-		WireGuardSnapshot snap = probe_wireguard();
+		WireGuardSnapshot snap = probe_wireguard(true);
 		if (!alive->load()) {
 			return;
 		}
 		std::lock_guard<std::mutex> lock(_state_mu);
-		_snapshot = std::move(snap);
-		_snapshot_dirty = true;
+		if (snap != _snapshot) {
+			_snapshot = std::move(snap);
+			_snapshot_dirty = true;
+		}
 		_poll_in_flight = false;
 	}).detach();
 }
@@ -472,7 +517,7 @@ void WireGuardPage::render()
 	set_back_navigation_available(!pending);
 }
 
-WireGuardSnapshot WireGuardPage::probe_wireguard()
+WireGuardSnapshot WireGuardPage::probe_wireguard(bool detailed)
 {
 	WireGuardSnapshot snap;
 	snap.installed = file_is_executable("/usr/bin/wg") &&
@@ -485,9 +530,22 @@ WireGuardSnapshot WireGuardPage::probe_wireguard()
 	std::string cfg_ip;
 	snap.configured = has_valid_config(&cfg_ip);
 
-	const std::string dump = run_capture("wg show wg0 dump 2>/dev/null");
-	if (!dump.empty()) {
-		snap.running = true;
+	const bool iface_up = (::if_nametoindex("wg0") != 0);
+	if (!iface_up) {
+		snap.running = false;
+		snap.ip = "--";
+		return snap;
+	}
+
+	snap.running = true;
+	if (detailed) {
+		const std::string dump =
+			run_capture("wg show wg0 dump 2>/dev/null");
+		if (dump.empty()) {
+			snap.running = false;
+			snap.ip = "--";
+			return snap;
+		}
 		std::istringstream ss(dump);
 		std::string line;
 		if (std::getline(ss, line) && std::getline(ss, line)) {
@@ -505,13 +563,10 @@ WireGuardSnapshot WireGuardPage::probe_wireguard()
 				++idx;
 			}
 		}
-		const std::string live_ip = run_capture(
-			"ip -o -4 addr show dev wg0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n1");
-		snap.ip = !live_ip.empty() ? live_ip : cfg_ip;
-	} else {
-		snap.running = false;
-		snap.ip = "--";
 	}
+
+	const std::string live_ip = read_interface_ipv4("wg0");
+	snap.ip = !live_ip.empty() ? live_ip : cfg_ip;
 	return snap;
 }
 

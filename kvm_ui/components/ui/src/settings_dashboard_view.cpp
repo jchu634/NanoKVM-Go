@@ -149,6 +149,9 @@ void SettingsDashboardView::set_tailscale_tile_active(bool active)
 
 void SettingsDashboardView::set_wireguard_tile_active(bool active)
 {
+	if (_wireguard_tile_active == active) {
+		return;
+	}
 	_wireguard_tile_active = active;
 	apply_wireguard_tile_state();
 }
