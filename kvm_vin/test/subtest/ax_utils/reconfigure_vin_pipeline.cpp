@@ -444,3 +444,49 @@ TEST_CASE("VIN pipeline reconfigure restores state after a late link failure",
     REQUIRE(utils.venc_stop_recv());
     REQUIRE(fake.events == std::vector<std::string> {"venc_stop"});
 }
+
+TEST_CASE("VIN pause and resume unlink/deinit and reinit/relink without touching active JENC",
+          "[ax-utils][reconfigure][idle]")
+{
+    FakeBackend fake;
+    fake.reset_encoder(1920, 1080, 30);
+    BackendScope backend_scope(fake);
+
+    AxeraUtils utils(1920, 1080, 30);
+    utils.logger_init("off", "console");
+    utils.set_venc_enabled(true);
+    utils.set_jenc_enabled(false);
+
+    REQUIRE_FALSE(utils.vin_paused());
+    REQUIRE(utils.vin_pause());
+    REQUIRE(utils.vin_paused());
+    REQUIRE(fake.events == std::vector<std::string> {"unlink", "vin_deinit"});
+
+    // Reconfiguring while paused updates encoder/dimensions without restarting VIN.
+    fake.events.clear();
+    REQUIRE(utils.reconfigure_vin_pipeline(2560, 1440, 60));
+    REQUIRE(utils.vin_paused());
+    const std::vector<std::string> expected_reconfig {
+        "venc_reset",
+        "venc_get_attr",
+        "venc_set_attr:2560x1440",
+        "venc_get_rc",
+        "venc_set_rc:60",
+    };
+    REQUIRE(fake.events == expected_reconfig);
+    require_dimensions(utils, 2560, 1440, 60);
+    require_encoder_state(fake, 2560, 1440, 60);
+
+    // Resuming initializes VIN at the new resolution and relinks.
+    fake.events.clear();
+    REQUIRE(utils.vin_resume());
+    REQUIRE_FALSE(utils.vin_paused());
+    REQUIRE(fake.events == std::vector<std::string> {"vin_init:2560x1440@60", "link"});
+
+    // Pause is skipped when JENC snapshots are enabled.
+    utils.set_jenc_enabled(true);
+    fake.events.clear();
+    REQUIRE_FALSE(utils.vin_pause());
+    REQUIRE_FALSE(utils.vin_paused());
+    REQUIRE(fake.events.empty());
+}

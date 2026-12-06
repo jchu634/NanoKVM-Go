@@ -785,6 +785,67 @@ bool AxeraUtils::venc_set_gop(int chn, unsigned int gop)
     return true;
 }
 
+bool AxeraUtils::vin_paused(void) const
+{
+    std::lock_guard<std::mutex> pipeline_lock(_vin_pipeline_mutex);
+    return _vin_paused;
+}
+
+bool AxeraUtils::vin_pause(void)
+{
+    std::lock_guard<std::mutex> pipeline_lock(_vin_pipeline_mutex);
+    if (_vin_paused) {
+        return true;
+    }
+    if (_jenc_enabled) {
+        return false;
+    }
+
+    if (!link_deinit()) {
+        (*this->_logger)->error("failed to unlink VIN before idle pause");
+        return false;
+    }
+
+    if (!vin_deinit()) {
+        (*this->_logger)->error("failed to deinit VIN during idle pause");
+        if (!link_init()) {
+            (*this->_logger)->error(
+                "failed to restore AX link after VIN idle pause failure");
+        }
+        return false;
+    }
+
+    _vin_paused = true;
+    (*this->_logger)->info("VIN/ISP pipeline paused (idle)");
+    return true;
+}
+
+bool AxeraUtils::vin_resume(void)
+{
+    std::lock_guard<std::mutex> pipeline_lock(_vin_pipeline_mutex);
+    if (!_vin_paused) {
+        return true;
+    }
+
+    if (!vin_init()) {
+        (*this->_logger)->error("failed to reinit VIN on resume from idle");
+        return false;
+    }
+
+    if (!link_init()) {
+        (*this->_logger)->error("failed to relink VIN on resume from idle");
+        if (!vin_deinit()) {
+            (*this->_logger)->error(
+                "failed to deinit VIN after relink failure on resume");
+        }
+        return false;
+    }
+
+    _vin_paused = false;
+    (*this->_logger)->info("VIN/ISP pipeline resumed");
+    return true;
+}
+
 bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
 {
     if (width <= 0 || height <= 0 || fps <= 0) {
@@ -793,12 +854,8 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
         return false;
     }
 
-    std::unique_lock<std::mutex> pipeline_lock(
-        _vin_pipeline_mutex, std::try_to_lock);
-    if (!pipeline_lock.owns_lock()) {
-        (*this->_logger)->error("VIN pipeline reconfigure already in progress");
-        return false;
-    }
+    std::lock_guard<std::mutex> pipeline_lock(_vin_pipeline_mutex);
+    const bool was_vin_paused = _vin_paused;
 
     const bool use_main_venc = _venc_enabled;
     if (use_main_venc && !_active_venc) {
@@ -833,8 +890,8 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
     }
 
     bool recv_stopped = false;
-    bool link_stopped = false;
-    bool vin_stopped = false;
+    bool link_stopped = was_vin_paused;
+    bool vin_stopped = was_vin_paused;
     bool venc_resolution_updated = false;
     bool venc_fps_updated = false;
     bool internal_state_updated = false;
@@ -916,7 +973,7 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
 
         restore_pipeline_state();
 
-        if (vin_stopped) {
+        if (!was_vin_paused && vin_stopped) {
             if (vin_init()) {
                 vin_stopped = false;
             } else {
@@ -924,7 +981,7 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
                     "failed to restore VIN after pipeline reconfigure failure");
             }
         }
-        if (link_stopped) {
+        if (!was_vin_paused && link_stopped) {
             if (link_init()) {
                 link_stopped = false;
             } else {
@@ -960,15 +1017,19 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
         recv_stopped = true;
     }
 
-    if (!link_deinit()) {
-        return restore_after_failure("link_deinit");
+    if (!link_stopped) {
+        if (!link_deinit()) {
+            return restore_after_failure("link_deinit");
+        }
+        link_stopped = true;
     }
-    link_stopped = true;
 
-    if (!vin_deinit()) {
-        return restore_after_failure("vin_deinit");
+    if (!vin_stopped) {
+        if (!vin_deinit()) {
+            return restore_after_failure("vin_deinit");
+        }
+        vin_stopped = true;
     }
-    vin_stopped = true;
 
     if (use_main_venc) {
         if (!venc_set_resolution(chn, width, height)) {
@@ -989,15 +1050,17 @@ bool AxeraUtils::reconfigure_vin_pipeline(int width, int height, int fps)
     _fps = fps;
     internal_state_updated = true;
 
-    if (!vin_init()) {
-        return restore_after_failure("vin_init");
-    }
-    vin_stopped = false;
+    if (!was_vin_paused) {
+        if (!vin_init()) {
+            return restore_after_failure("vin_init");
+        }
+        vin_stopped = false;
 
-    if (!link_init()) {
-        return restore_after_failure("link_init");
+        if (!link_init()) {
+            return restore_after_failure("link_init");
+        }
+        link_stopped = false;
     }
-    link_stopped = false;
 
     if (use_main_venc && was_started) {
         if (!_active_venc->start(chn)) {

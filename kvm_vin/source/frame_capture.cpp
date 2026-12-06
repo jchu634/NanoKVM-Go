@@ -175,6 +175,8 @@ void FrameCapture::_venc_loop()
 
         if (_idle_power_off_lt7911) {
             _toggle_lt7911_power(false);
+        } else if (!_axera.jenc_enabled()) {
+            (void)_axera.vin_pause();
         }
     }
 
@@ -343,7 +345,10 @@ void FrameCapture::_venc_loop()
                 _axera->error("Failed to stop VENC RecvFrame");
             }
         } else if (!_venc_recv_on && should_receive) {
-            if (_axera.venc_start_recv()) {
+            const bool vin_ready = !_axera.vin_paused() || _axera.vin_resume();
+            if (!vin_ready) {
+                _axera->error("Failed to resume VIN pipeline before starting VENC");
+            } else if (_axera.venc_start_recv()) {
                 _venc_recv_on = true;
                 started_now = true;
                 wait_for_keyframe = true;
@@ -362,9 +367,13 @@ void FrameCapture::_venc_loop()
             (void)_axera.venc_request_idr(_axera.get_venc_chn(), true);
         }
 
-        if (_idle_timeout_us > 0 && !reader_active &&
-            _idle_power_off_lt7911 && _lt7911_power_on) {
-            _toggle_lt7911_power(false);
+        if (_idle_timeout_us > 0 && !reader_active && !_venc_recv_on) {
+            if (_idle_power_off_lt7911 && _lt7911_power_on) {
+                _toggle_lt7911_power(false);
+            } else if (!_idle_power_off_lt7911 && !_axera.jenc_enabled() &&
+                       !_axera.vin_paused()) {
+                (void)_axera.vin_pause();
+            }
         }
     }
 
@@ -372,7 +381,7 @@ void FrameCapture::_venc_loop()
         _toggle_lt7911_power(true);
     }
 
-    if (!_venc_recv_on) {
+    if (!_venc_recv_on && !_axera.vin_paused()) {
         _axera.venc_start_recv();
         _venc_recv_on = true;
     }

@@ -201,7 +201,8 @@ std::thread start_ax_runtime_thread(AxeraUtils& axera_utils,
                     logger->info("Frame capture threads stopped");
                 }
             }
-            if (linked && !axera_utils.link_deinit()) {
+            const bool vin_is_paused = axera_utils.vin_paused();
+            if (linked && !vin_is_paused && !axera_utils.link_deinit()) {
                 logger->error("Axera Link deinit failed");
             }
             if (timelapse_venc_initialized && !axera_utils.timelapse_venc_deinit()) {
@@ -216,7 +217,7 @@ std::thread start_ax_runtime_thread(AxeraUtils& axera_utils,
             if (venc_initialized && !axera_utils.venc_deinit()) {
                 logger->error("VENC deinit failed");
             }
-            if (vin_initialized && !axera_utils.vin_deinit()) {
+            if (vin_initialized && !vin_is_paused && !axera_utils.vin_deinit()) {
                 logger->error("VIN deinit failed");
             }
         };

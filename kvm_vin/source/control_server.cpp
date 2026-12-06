@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <poll.h>
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -161,10 +162,21 @@ std::thread start_control_server_thread(AxeraUtils& axera_utils,
         logger->info("[control_server] listening on {}", KVM_VIN_CTRL_SOCK_PATH);
 
         while (running) {
+            pollfd pfd{};
+            pfd.fd = server_fd;
+            pfd.events = POLLIN;
+            const int ready = ::poll(&pfd, 1, 500);
+            if (ready <= 0) {
+                if (ready < 0 && errno != EINTR) {
+                    logger->error("[control_server] poll failed: {}", std::strerror(errno));
+                    usleep(100 * 1000);
+                }
+                continue;
+            }
+
             int client_fd = ::accept(server_fd, nullptr, nullptr);
             if (client_fd < 0) {
                 if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-                    usleep(20 * 1000);
                     continue;
                 }
                 usleep(20 * 1000);

@@ -170,6 +170,9 @@ class AxeraUtils final : public ILogger {
 
     bool vin_init(void);
     bool vin_deinit(void);
+    bool vin_pause(void);
+    bool vin_resume(void);
+    bool vin_paused(void) const;
 
     bool ivps_init(void);
     bool ivps_deinit(void);
@@ -278,7 +281,8 @@ class AxeraUtils final : public ILogger {
     std::mutex _snapshot_mutex;
     std::mutex _link_mutex;
     std::unique_lock<std::mutex> _jenc_link_snapshot_guard;
-    std::mutex _vin_pipeline_mutex;
+    mutable std::mutex _vin_pipeline_mutex;
+    bool _vin_paused {false};
     mutable std::mutex _main_venc_mutex;
     std::condition_variable _main_venc_cv;
     bool _main_venc_recv_started {false};
