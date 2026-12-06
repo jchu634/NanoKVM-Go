@@ -143,6 +143,9 @@ void SettingsDashboardView::set_apps_tile_visible(bool visible)
 
 void SettingsDashboardView::set_tailscale_tile_active(bool active)
 {
+	if (_tailscale_tile_active == active) {
+		return;
+	}
 	_tailscale_tile_active = active;
 	apply_tailscale_tile_state();
 }
@@ -158,6 +161,9 @@ void SettingsDashboardView::set_wireguard_tile_active(bool active)
 
 void SettingsDashboardView::set_wifi_tile_active(bool active)
 {
+	if (_wifi_tile_active == active) {
+		return;
+	}
 	_wifi_tile_active = active;
 	apply_wifi_tile_state();
 }
@@ -192,6 +198,9 @@ SettingsDashboardView::wifi_tile_presentation() const noexcept
 
 void SettingsDashboardView::set_screen_tile_active(bool active)
 {
+	if (_screen_tile_active == active) {
+		return;
+	}
 	_screen_tile_active = active;
 	apply_screen_tile_state();
 }

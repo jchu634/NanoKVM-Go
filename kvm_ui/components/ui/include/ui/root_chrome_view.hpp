@@ -31,7 +31,7 @@ class RootChromeView final {
 	void update_scroll_fade(float progress);
 	void end_scroll_fade(RootChromeNavigationModel final_model);
 
-	void set_status_icon_active(RootStatusIcon icon, bool active);
+	bool set_status_icon_active(RootStatusIcon icon, bool active);
 
 	void begin_shutdown();
 	void shutdown();
@@ -56,6 +56,7 @@ class RootChromeView final {
 	lv_timer_t *_clock_timer = nullptr;
 	lv_obj_t *_status_bar_fade_overlay = nullptr;
 	bool _status_bar_fade_active = false;
+	char _last_time_text[6] {};
 
 	void create_status_bar(lv_obj_t *root_parent);
 	void create_status_bar_fade_overlay();

@@ -251,8 +251,9 @@ void RootPager::set_status_icon_active(StatusIcon icon, bool active)
 	if (_chrome == nullptr) {
 		return;
 	}
-	_chrome->set_status_icon_active(icon, active);
-	render_navigation_chrome();
+	if (_chrome->set_status_icon_active(icon, active)) {
+		render_navigation_chrome();
+	}
 }
 
 void RootPager::create_root_container(lv_obj_t *screen)

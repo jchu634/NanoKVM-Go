@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 
 #include "lv_safe.hpp"
@@ -84,14 +85,18 @@ void RootChromeView::end_scroll_fade(RootChromeNavigationModel final_model)
 	render_navigation(final_model);
 }
 
-void RootChromeView::set_status_icon_active(RootStatusIcon icon, bool active)
+bool RootChromeView::set_status_icon_active(RootStatusIcon icon, bool active)
 {
 	if (!is_valid_root_status_icon(icon)) {
-		return;
+		return false;
 	}
 
 	const std::size_t index = root_status_icon_index(icon);
+	if (_status_icon_active[index] == active) {
+		return false;
+	}
 	_status_icon_active[index] = active;
+	return true;
 }
 
 void RootChromeView::begin_shutdown()
@@ -125,6 +130,7 @@ void RootChromeView::shutdown()
 	_page_indicator_obj = nullptr;
 	_page_indicator_dot_objs.fill(nullptr);
 	_status_bar_fade_active = false;
+	_last_time_text[0] = '\0';
 }
 
 void RootChromeView::create_status_bar(lv_obj_t *root_parent)
@@ -323,6 +329,10 @@ void RootChromeView::update_main_time()
 	char time_buf[6] = {};
 	std::snprintf(time_buf, sizeof(time_buf), "%02d:%02d", local_tm.tm_hour,
 		      local_tm.tm_min);
+	if (std::strcmp(_last_time_text, time_buf) == 0) {
+		return;
+	}
+	std::memcpy(_last_time_text, time_buf, sizeof(_last_time_text));
 	lv_label_set_text(_time_label, time_buf);
 }
 

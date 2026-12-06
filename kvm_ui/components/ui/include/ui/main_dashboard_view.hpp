@@ -72,6 +72,7 @@ class MainDashboardView final {
 	bool _ip_reconnect_animation_active = false;
 	std::string _fps_text = "--";
 	std::string _pending_fps_text = "--";
+	std::string _fps_unit_text = "FPS";
 	std::string _keyboard_special_text = "-";
 	std::string _keyboard_normal_text = "-";
 	bool _resolution_dirty = false;

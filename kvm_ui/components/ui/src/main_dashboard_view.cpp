@@ -206,7 +206,7 @@ void MainDashboardView::create(lv_obj_t *parent,
 	lv_obj_clear_flag(_fps_unit_obj, LV_OBJ_FLAG_CLICKABLE);
 
 	_fps_unit_label = lv_label_create(_fps_unit_obj);
-	lv_label_set_text(_fps_unit_label, "FPS");
+	lv_label_set_text(_fps_unit_label, _fps_unit_text.c_str());
 	lv_obj_set_style_text_font(_fps_unit_label, &lv_font_montserrat_16, 0);
 	lv_obj_set_style_text_color(_fps_unit_label, lv_color_white(), 0);
 	lv_obj_center(_fps_unit_label);
@@ -378,22 +378,35 @@ void MainDashboardView::set_mouse_active(bool active)
 void MainDashboardView::set_resolution_text(const char *text)
 {
 	const char *value = text != nullptr ? text : "";
-	_pending_resolution_text = is_valid_resolution_text(value) ? value :
-								     "--";
-	_resolution_dirty = true;
+	std::string next = is_valid_resolution_text(value) ? value : "--";
+	if (next == _pending_resolution_text &&
+	    (!_resolution_dirty && next == _resolution_text)) {
+		return;
+	}
+	_pending_resolution_text = std::move(next);
+	_resolution_dirty = (_pending_resolution_text != _resolution_text);
 }
 
 void MainDashboardView::set_fps_text(const char *text)
 {
 	const char *value = text != nullptr ? text : "";
-	_pending_fps_text = is_valid_fps_text(value) ? value : "--";
-	_fps_dirty = true;
+	std::string next = is_valid_fps_text(value) ? value : "--";
+	if (next == _pending_fps_text && (!_fps_dirty && next == _fps_text)) {
+		return;
+	}
+	_pending_fps_text = std::move(next);
+	_fps_dirty = (_pending_fps_text != _fps_text);
 }
 
 void MainDashboardView::set_fps_unit_text(const char *text)
 {
+	const std::string_view next = text != nullptr ? text : "";
+	if (next == _fps_unit_text) {
+		return;
+	}
+	_fps_unit_text.assign(next);
 	if (_fps_unit_label != nullptr) {
-		lv_label_set_text(_fps_unit_label, text != nullptr ? text : "");
+		lv_label_set_text(_fps_unit_label, _fps_unit_text.c_str());
 	}
 }
 

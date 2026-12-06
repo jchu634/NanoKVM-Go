@@ -15,23 +15,8 @@
 namespace
 {
 
-// --- RGB565 identity LUT and framebuffer flush wrapper ---
-static uint8_t g_red_lut[32];
-static uint8_t g_green_lut[64];
-static uint8_t g_blue_lut[32];
+// --- Framebuffer flush wrapper (touch click marker + latency probe) ---
 static lv_display_flush_cb_t s_original_flush = nullptr;
-
-static void build_identity_color_luts()
-{
-	for (int i = 0; i < 32; i++) {
-		g_red_lut[i] = static_cast<uint8_t>(i);
-		g_blue_lut[i] = static_cast<uint8_t>(i);
-	}
-
-	for (int i = 0; i < 64; i++) {
-		g_green_lut[i] = static_cast<uint8_t>(i);
-	}
-}
 
 static void lut_flush_cb(lv_display_t *disp, const lv_area_t *area,
 			 uint8_t *px_map)
@@ -48,15 +33,6 @@ static void lut_flush_cb(lv_display_t *disp, const lv_area_t *area,
 					       static_cast<uint32_t>(h);
 			pixels_flushed = total;
 			auto *pixels = reinterpret_cast<uint16_t *>(px_map);
-			for (uint32_t i = 0; i < total; i++) {
-				const uint16_t px = pixels[i];
-				const uint16_t r = g_red_lut[(px >> 11) & 0x1F];
-				const uint16_t g =
-					g_green_lut[(px >> 5) & 0x3F];
-				const uint16_t b = g_blue_lut[px & 0x1F];
-				pixels[i] = static_cast<uint16_t>((r << 11) |
-								  (g << 5) | b);
-			}
 
 			if (touch_click_marker_state.enabled.load(
 				    std::memory_order_acquire) &&
@@ -146,11 +122,10 @@ namespace lvgl_main
 
 void install_color_lut_flush(lv_display_t *disp)
 {
-	build_identity_color_luts();
 	s_original_flush = disp->flush_cb;
 	disp->flush_cb = lut_flush_cb;
 	spdlog::info(
-		"[lvgl] RGB565 identity LUT flush wrapper enabled");
+		"[lvgl] Framebuffer flush wrapper enabled");
 }
 
 void restore_color_lut_flush(lv_display_t *disp)

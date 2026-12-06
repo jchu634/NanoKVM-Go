@@ -566,7 +566,12 @@ void UILVGLApp::run_lvgl_event_loop(bool enable_runtime_policies)
 		if (probe_enabled) {
 			lvgl_main::wifi_latency_probe::maybe_log();
 		}
-		const uint32_t sleep_ms = std::clamp(next_timer_ms, 1U, 25U);
+		const uint32_t max_sleep_ms =
+			_runtime_screen_on.load(std::memory_order_acquire) ?
+				25U :
+				100U;
+		const uint32_t sleep_ms =
+			std::clamp(next_timer_ms, 1U, max_sleep_ms);
 		std::this_thread::sleep_for(
 			std::chrono::milliseconds(sleep_ms));
 	}
