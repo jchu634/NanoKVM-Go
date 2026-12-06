@@ -115,3 +115,8 @@ tmp/
 .trellis
 docs/superpowers/
 .mcp.json
+
+# WireGuard Fork
+*.conf
+/bin/
+kvm_ui/external/

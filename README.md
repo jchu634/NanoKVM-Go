@@ -1,4 +1,6 @@
-# NanoKVM-Go
+# NanoKVM-Go (WireGuard Fork)
+
+> **WireGuard Fork:** This fork of [`sipeed/NanoKVM-Go`](https://github.com/sipeed/NanoKVM-Go) adds native **WireGuard (GotaTun)** support to `NanoKVM-Server`, the Web UI (**Settings → Remote Network → WireGuard**), and the on-device LVGL touchscreen UI (`kvm_ui`), without modifying Tailscale. See **[WIREGUARD.md](WIREGUARD.md)** for build, install, DDNS setup, and upstream sync instructions.
 
 English | [中文](README.zh.md)
 
